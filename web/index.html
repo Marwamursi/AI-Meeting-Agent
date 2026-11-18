@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meeting Assistant — every meeting, turned into action</title>
+<meta name="description" content="Upload a recording or send a bot to a meeting and get a summary, decisions and action items.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="nav" id="nav">
+  <a class="brand" href="#top" aria-label="Meeting Assistant home">
+    <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    <span>Meeting Assistant</span>
+  </a>
+  <nav class="nav-links" aria-label="Main">
+    <a href="#how">How it works</a>
+    <a href="#app">Workspace</a>
+  </nav>
+  <button class="btn ghost small" id="signout" type="button" hidden>Sign out</button>
+  <div class="server" id="server" title="Server status"><span class="dot"></span><span id="server-text">Checking…</span></div>
+</header>
+
+<main id="top">
+<section class="hero">
+  <div class="hero-copy">
+    <p class="eyebrow reveal">Meetings, minus the note-taking</p>
+    <h1 class="reveal" style="--d:.08s">Every meeting,<br>turned into <em>action</em>.</h1>
+    <p class="lead reveal" style="--d:.16s">Upload a recording or send a bot to your call. Get a clear summary, the decisions made, and who owes what by when.</p>
+    <div class="cta reveal" style="--d:.24s">
+      <a class="btn primary" href="#app">Start with a recording</a>
+      <a class="btn ghost" href="#how">See how it works</a>
+    </div>
+  </div>
+
+  <div class="hero-visual reveal" style="--d:.2s" aria-hidden="true">
+    <div class="wave" id="wave"></div>
+    <div class="float-card">
+      <div class="fc-head"><span class="fc-title">Project deadline sync</span><span class="chip">Ready</span></div>
+      <div class="fc-stats">
+        <div><b data-count="1">0</b><span>Decisions</span></div>
+        <div><b data-count="2">0</b><span>Actions</span></div>
+        <div><b data-count="0">0</b><span>Open</span></div>
+      </div>
+      <div class="fc-row" style="--i:0"><span class="av">M</span><span>Prepare the presentation</span><em>Monday</em></div>
+      <div class="fc-row" style="--i:1"><span class="av alt">M</span><span>Send the dataset</span><em>Tomorrow</em></div>
+    </div>
+  </div>
+</section>
+
+<section class="how" id="how">
+  <h2 class="reveal">From recording to report in three steps</h2>
+  <div class="steps">
+    <article class="step reveal" style="--d:.0s"><span class="num">1</span><h3>Capture</h3><p>Upload an audio or video file, or send a bot into a Zoom, Meet or Teams link.</p></article>
+    <article class="step reveal" style="--d:.1s"><span class="num">2</span><h3>Understand</h3><p>The meeting is transcribed, then analyzed for decisions, tasks and open questions.</p></article>
+    <article class="step reveal" style="--d:.2s"><span class="num">3</span><h3>Act</h3><p>Read the report, download it, and find it later in your history.</p></article>
+  </div>
+</section>
+
+<section class="workspace" id="app">
+  <div class="ws-head reveal">
+    <h2>Your workspace</h2>
+    <p>Everything stays on your machine, in your history.</p>
+  </div>
+
+  <div class="tabs reveal" role="tablist" aria-label="Workspace">
+    <button role="tab" class="tab active" data-tab="upload" aria-selected="true">Upload</button>
+    <button role="tab" class="tab" data-tab="bot" aria-selected="false">Meeting bot</button>
+    <button role="tab" class="tab" data-tab="zoom" aria-selected="false">Zoom live</button>
+    <button role="tab" class="tab" data-tab="history" aria-selected="false">History</button>
+    <span class="tab-ink" id="tab-ink"></span>
+  </div>
+
+  <!-- Upload -->
+  <div class="panel active" id="panel-upload" role="tabpanel">
+    <label class="drop" id="drop" for="file">
+      <input id="file" type="file" accept=".mp4,.mp3,.wav,.m4a,.webm,audio/*,video/mp4" hidden>
+      <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+      <strong id="drop-title">Drop your recording here</strong>
+      <span id="drop-sub">or click to browse · mp4, mp3, wav, m4a · up to 500 MB</span>
+    </label>
+
+    <div class="card rec" id="rec">
+      <div class="rec-top">
+        <div>
+          <h3>Record a meeting here</h3>
+          <p class="hint">Records your microphone and the audio of a meeting tab or screen. Use headphones so your mic doesn't pick up the meeting twice. Tell everyone you're recording.</p>
+        </div>
+        <div class="rec-timer" id="rec-timer" aria-live="off">00:00</div>
+      </div>
+      <div class="rec-opts" id="rec-opts">
+        <label class="check"><input type="checkbox" id="rec-mic" checked><span>My microphone</span></label>
+        <label class="check"><input type="checkbox" id="rec-tab" checked><span>Meeting audio (share a tab or screen)</span></label>
+      </div>
+      <div class="meter" id="meter" aria-hidden="true"></div>
+      <div class="rec-actions">
+        <button class="btn primary" type="button" id="rec-start"><span class="rec-dot"></span>Start recording</button>
+        <button class="btn ghost" type="button" id="rec-pause" hidden>Pause</button>
+        <button class="btn primary" type="button" id="rec-stop" hidden>Stop</button>
+      </div>
+      <div class="rec-review" id="rec-review" hidden>
+        <audio id="rec-audio" controls></audio>
+        <div class="rec-actions">
+          <button class="btn primary" type="button" id="rec-send">Analyze this recording</button>
+          <button class="btn ghost" type="button" id="rec-discard">Discard</button>
+        </div>
+      </div>
+      <p class="msg" id="rec-msg" role="status"></p>
+    </div>
+
+    <div class="progress" id="progress" hidden>
+      <div class="p-file"><span id="p-name">file</span><span id="p-state">Uploading…</span></div>
+      <div class="bar"><i id="bar-fill"></i></div>
+      <ol class="stages" id="stages">
+        <li data-s="upload">Upload</li>
+        <li data-s="transcribing">Transcribe</li>
+        <li data-s="analyzing">Analyze</li>
+        <li data-s="done">Report</li>
+      </ol>
+      <p class="err" id="p-error" hidden></p>
+    </div>
+
+    <div id="result" class="report-wrap"></div>
+  </div>
+
+  <!-- Bot -->
+  <div class="panel" id="panel-bot" role="tabpanel" hidden>
+    <div class="grid2">
+      <form class="card form" id="bot-form">
+        <h3>Send a bot to a meeting</h3>
+        <p class="hint">Works with Zoom, Google Meet and Teams links. The bot joins as a participant, so everyone sees it. Ask the host first.</p>
+        <label for="bot-link">Meeting link</label>
+        <input id="bot-link" type="url" required placeholder="https://zoom.us/j/123456789?pwd=…">
+        <label for="bot-name">Bot name</label>
+        <input id="bot-name" type="text" value="AI Meeting Assistant">
+        <button class="btn primary" type="submit">Send bot</button>
+        <p class="msg" id="bot-msg" role="status"></p>
+      </form>
+      <div class="card">
+        <h3>Bot sessions</h3>
+        <div class="list" id="bot-list"><p class="empty">No bot sessions yet.</p></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Zoom live -->
+  <div class="panel" id="panel-zoom" role="tabpanel" hidden>
+    <div class="grid2">
+      <form class="card form" id="zoom-form">
+        <h3>Capture your own live Zoom meeting</h3>
+        <p class="hint">Only while the meeting is running, hosted by the Zoom account you authorized, with RTMS enabled. First time? Open <code>/auth/zoom</code> on this computer.</p>
+        <label for="zoom-link">Zoom meeting link</label>
+        <input id="zoom-link" type="text" required placeholder="https://zoom.us/j/123456789?pwd=…">
+        <button class="btn primary" type="submit">Start capturing</button>
+        <p class="msg" id="zoom-msg" role="status"></p>
+      </form>
+      <div class="card">
+        <h3>Capture status</h3>
+        <div class="list" id="zoom-list"><p class="empty">No live sessions yet.</p></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- History -->
+  <div class="panel" id="panel-history" role="tabpanel" hidden>
+    <div class="hist">
+      <aside class="hist-list card" id="hist-list"><p class="empty">Loading…</p></aside>
+      <div class="hist-view" id="hist-view"><p class="empty big">Pick a meeting to read its report.</p></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <span>Meeting Assistant</span>
+  <span>Built for turning conversations into decisions.</span>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,3 +1,8 @@
 streamlit
 replicate
 python-dotenv
+fastapi
+uvicorn
+httpx
+websockets
+python-multipart
