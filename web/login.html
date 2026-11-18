@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in — Meeting Assistant</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+.login{min-height:100vh;display:grid;place-items:center;padding:24px}
+.login .card{width:min(100%,400px);padding:32px;animation:up .7s var(--ease) both}
+.login .brand{margin-bottom:22px}
+.login h1{font-size:30px;margin-bottom:6px}
+</style>
+</head>
+<body>
+<main class="login">
+  <form class="card form" id="f">
+    <a class="brand" href="/" aria-label="Meeting Assistant"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>Meeting Assistant</span></a>
+    <h1>Welcome back</h1>
+    <p class="hint">Enter the password to open your workspace.</p>
+    <label for="pw">Password</label>
+    <input id="pw" type="password" autocomplete="current-password" required autofocus>
+    <button class="btn primary" type="submit">Sign in</button>
+    <p class="msg" id="msg" role="alert"></p>
+  </form>
+</main>
+<script>
+(async () => {
+  try {
+    const s = await (await fetch('/api/session')).json();
+    if (!s.auth || s.signed_in) location.replace('/');
+  } catch (_) {}
+})();
+document.getElementById('f').addEventListener('submit', async e => {
+  e.preventDefault();
+  const msg = document.getElementById('msg'); msg.className = 'msg'; msg.textContent = 'Signing in…';
+  try {
+    const res = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: document.getElementById('pw').value }) });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.detail || 'Could not sign in.');
+    location.replace('/');
+  } catch (err) { msg.className = 'msg bad'; msg.textContent = err.message; }
+});
+</script>
+</body>
+</html>

@@ -1,5 +1,8 @@
 .env
 venv/
+.venv/
 __pycache__/
 meetings/
 meeting_history/
+zoom_tokens.json
+recall_jobs.json
