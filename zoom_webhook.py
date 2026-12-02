@@ -321,10 +321,13 @@ async def _resume_bots():
 
 
 @app.post("/bot/join")
-async def bot_join(data: BotRequest):
+async def bot_join(data: BotRequest, request: Request):
     """Send a Recall.ai bot into any meeting link (Zoom, Meet, Teams)."""
     if not data.meeting_url.startswith(("http://", "https://")):
         raise HTTPException(400, "meeting_url must be a full link")
+    wait = auth.bot_limit(_client_ip(request))
+    if wait:
+        raise HTTPException(429, f"Usage limit reached. Try again in about {max(1, wait // 60)} min.")
     try:
         bot_id = await recall_client.start_bot(data.meeting_url, data.bot_name)
     except RuntimeError as exc:
