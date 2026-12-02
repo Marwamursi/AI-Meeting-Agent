@@ -121,7 +121,7 @@ AUTH_OPEN = ("/login.html", "/style.css", "/api/login", "/api/session",
 @app.middleware("http")
 async def guard(request: Request, call_next):
     path = request.url.path
-    if path.startswith(PUBLIC_PATHS):
+    if path.startswith(PUBLIC_PATHS) or auth.open_access():
         return await call_next(request)
     if auth.enabled():
         if path in AUTH_OPEN or auth.valid(request.cookies.get(auth.COOKIE)):

@@ -55,7 +55,7 @@
 <section class="how" id="how">
   <h2 class="reveal">From recording to report in three steps</h2>
   <div class="steps">
-    <article class="step reveal" style="--d:.0s"><span class="num">1</span><h3>Capture</h3><p>Upload an audio or video file, or send a bot into a Zoom, Meet or Teams link.</p></article>
+    <article class="step reveal" style="--d:.0s"><span class="num">1</span><h3>Capture</h3><p>Upload an audio or video file, or send a bot into a Google Meet, Zoom or Teams link.</p></article>
     <article class="step reveal" style="--d:.1s"><span class="num">2</span><h3>Understand</h3><p>The meeting is transcribed, then analyzed for decisions, tasks and open questions.</p></article>
     <article class="step reveal" style="--d:.2s"><span class="num">3</span><h3>Act</h3><p>Read the report, download it, and find it later in your history.</p></article>
   </div>
@@ -69,9 +69,8 @@
 
   <div class="tabs reveal" role="tablist" aria-label="Workspace">
     <button role="tab" class="tab active" data-tab="upload" aria-selected="true">Upload</button>
-    <button role="tab" class="tab" data-tab="bot" aria-selected="false">Meeting bot</button>
-    <button role="tab" class="tab" data-tab="zoom" aria-selected="false">Zoom live</button>
-    <button role="tab" class="tab" data-tab="history" aria-selected="false">History</button>
+    <button role="tab" class="tab" data-tab="bot" aria-selected="false">Google Meet</button>
+        <button role="tab" class="tab" data-tab="history" aria-selected="false">History</button>
     <span class="tab-ink" id="tab-ink"></span>
   </div>
 
@@ -131,10 +130,10 @@
   <div class="panel" id="panel-bot" role="tabpanel" hidden>
     <div class="grid2">
       <form class="card form" id="bot-form">
-        <h3>Send a bot to a meeting</h3>
-        <p class="hint">Works with Zoom, Google Meet and Teams links. The bot joins as a participant, so everyone sees it. Ask the host first.</p>
-        <label for="bot-link">Meeting link</label>
-        <input id="bot-link" type="url" required placeholder="https://zoom.us/j/123456789?pwd=…">
+        <h3>Send a bot to a Google Meet</h3>
+        <p class="hint">Paste a Google Meet link. The bot joins as a participant, records and transcribes, then sends back a summary, decisions and action items when the meeting ends. Everyone will see it, so ask the host first. Zoom and Teams links also work.</p>
+        <label for="bot-link">Google Meet link</label>
+        <input id="bot-link" type="url" required placeholder="https://meet.google.com/abc-defg-hij">
         <label for="bot-name">Bot name</label>
         <input id="bot-name" type="text" value="AI Meeting Assistant">
         <button class="btn primary" type="submit">Send bot</button>

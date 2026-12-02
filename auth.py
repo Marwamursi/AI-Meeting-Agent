@@ -17,8 +17,13 @@ _SECRET = (os.getenv("SECRET_KEY") or secrets.token_hex(32)).encode()
 _fails = {}  # ip -> [count, first_ts]
 
 
+def open_access():
+    """OPEN_ACCESS=1 -> no password at all (public site)."""
+    return os.getenv("OPEN_ACCESS", "").strip().lower() in ("1", "true", "yes")
+
+
 def enabled():
-    return bool(os.getenv("APP_PASSWORD"))
+    return bool(os.getenv("APP_PASSWORD")) and not open_access()
 
 
 def _sign(value):

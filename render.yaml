@@ -13,6 +13,8 @@ services:
         sync: false
       - key: SECRET_KEY
         generateValue: true
+      - key: GROQ_API_KEY
+        sync: false
       - key: REPLICATE_API_TOKEN
         sync: false
       - key: PUBLIC_BASE_URL
