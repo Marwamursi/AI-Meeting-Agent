@@ -149,6 +149,10 @@ Rules:
 2. If something is unknown use "Not mentioned" (for a deadline or person).
 3. Use empty lists when there are no decisions / action items / open questions.
 4. Keep it concise.
+5. If a task is addressed to someone by name ("Omar, please test..."), that
+   person is the owner of the task.
+6. If the speaker says "I will ..." and their name is not in the transcript,
+   use "Speaker (not named)" as the person.
 
 TRANSCRIPT:
 {transcript}
