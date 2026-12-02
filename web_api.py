@@ -4,7 +4,9 @@ import threading
 import time
 import uuid
 
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, File, HTTPException, Request, UploadFile
+
+import auth
 
 from pipeline import list_history, load_history_full, run_pipeline
 
@@ -27,10 +29,15 @@ def _worker(job_id, path):
 
 
 @router.post("/upload")
-async def upload(file: UploadFile = File(...)):
+async def upload(request: Request, file: UploadFile = File(...)):
     ext = os.path.splitext(file.filename or "")[1].lower()
     if ext not in ALLOWED_EXT:
         raise HTTPException(400, "Use an mp4, mp3, wav, m4a or webm file.")
+    wait = auth.upload_limit(auth.client_ip(request))
+    if wait:
+        mins = max(1, wait // 60)
+        raise HTTPException(429, f"Usage limit reached. Try again in about {mins} min.")
+    max_bytes = auth.max_upload_bytes(MAX_BYTES)
     os.makedirs("meetings", exist_ok=True)
     job_id = uuid.uuid4().hex[:12]
     path = os.path.join("meetings", f"{job_id}{ext}")  # never the client name
@@ -41,13 +48,13 @@ async def upload(file: UploadFile = File(...)):
             if not chunk:
                 break
             size += len(chunk)
-            if size > MAX_BYTES:
+            if size > max_bytes:
                 too_big = True
                 break
             out.write(chunk)
     if too_big:
         os.remove(path)
-        raise HTTPException(413, "File is larger than 500 MB.")
+        raise HTTPException(413, f"File is larger than {max_bytes // (1024 * 1024)} MB.")
     jobs[job_id] = {"stage": "queued", "name": file.filename,
                     "created": time.time()}
     threading.Thread(target=_worker, args=(job_id, path), daemon=True).start()
