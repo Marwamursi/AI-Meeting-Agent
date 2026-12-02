@@ -6,9 +6,13 @@ Nothing here relies on fixed file names, so concurrent runs don't collide.
 import json
 import os
 import re
+import shutil
+import subprocess
+import tempfile
 import time
 from datetime import datetime
 
+import httpx
 import replicate
 from dotenv import load_dotenv
 
@@ -19,6 +23,22 @@ WHISPER_MODEL = (
     "openai/whisper:8099696689d249cf8b122d833c36ac3f75505c666a395ca40ef26f68e7d3d16e"
 )
 LLM_MODEL = "meta/meta-llama-3-8b-instruct"
+
+# Free tier (Groq). Used automatically when GROQ_API_KEY is set.
+GROQ_BASE = "https://api.groq.com/openai/v1"
+GROQ_STT_MODEL = os.getenv("GROQ_STT_MODEL", "whisper-large-v3-turbo")
+GROQ_LLM_MODEL = os.getenv("GROQ_LLM_MODEL", "openai/gpt-oss-120b")
+GROQ_MAX_BYTES = 24 * 1024 * 1024  # free tier upload limit is 25 MB
+CHUNK_CHARS = 12000  # keeps each request under the free token limits
+
+
+def provider():
+    """'groq' (free) when GROQ_API_KEY is set, else 'replicate'.
+    Set LLM_PROVIDER=replicate or groq to force one."""
+    forced = os.getenv("LLM_PROVIDER", "").strip().lower()
+    if forced in ("groq", "replicate"):
+        return forced
+    return "groq" if os.getenv("GROQ_API_KEY") else "replicate"
 
 EMPTY_REPORT = {
     "summary": "",
@@ -34,10 +54,76 @@ def _join_output(output):
     return "".join(str(part) for part in output)
 
 
+def _groq_post(path, retries=4, **kwargs):
+    key = os.getenv("GROQ_API_KEY")
+    if not key:
+        raise RuntimeError("GROQ_API_KEY is not set.")
+    headers = {"Authorization": f"Bearer {key}"}
+    for attempt in range(retries):
+        resp = httpx.post(f"{GROQ_BASE}{path}", headers=headers, timeout=300,
+                          **kwargs)
+        if resp.status_code == 429 and attempt < retries - 1:
+            try:
+                wait = float(resp.headers.get("retry-after", 8))
+            except ValueError:
+                wait = 8
+            time.sleep(min(max(wait, 2), 45))
+            continue
+        if resp.status_code >= 400:
+            raise RuntimeError(f"Groq error {resp.status_code}: {resp.text[:300]}")
+        return resp
+    raise RuntimeError("Groq rate limit reached (429). Try again in a minute.")
+
+
+def _prepare_audio(audio_path):
+    """Return (path, temp_dir). Shrinks big files with ffmpeg to fit the free limit."""
+    if os.path.getsize(audio_path) <= GROQ_MAX_BYTES:
+        return audio_path, None
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        raise ValueError(
+            "The file is larger than 24 MB (free transcription limit) and ffmpeg "
+            "is not installed to shrink it. Upload a shorter or smaller recording.")
+    tmp = tempfile.mkdtemp()
+    out = os.path.join(tmp, "audio.mp3")
+    try:
+        subprocess.run(
+            [ffmpeg, "-y", "-i", audio_path, "-vn", "-ac", "1", "-ar", "16000",
+             "-b:a", "32k", out],
+            check=True, capture_output=True, timeout=900)
+    except subprocess.CalledProcessError as exc:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise RuntimeError("Could not convert the recording: "
+                           + exc.stderr.decode(errors="ignore")[-200:]) from exc
+    if os.path.getsize(out) > GROQ_MAX_BYTES:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise ValueError("Recording is too long for the free transcription limit "
+                         "(about 90 minutes at most).")
+    return out, tmp
+
+
+def _transcribe_groq(audio_path):
+    path, tmp = _prepare_audio(audio_path)
+    try:
+        with open(path, "rb") as f:
+            data = f.read()
+        resp = _groq_post(
+            "/audio/transcriptions",
+            files={"file": (os.path.basename(path), data)},
+            data={"model": GROQ_STT_MODEL, "response_format": "json"},
+        )
+        return resp.json().get("text", "")
+    finally:
+        if tmp:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
 def transcribe(audio_path):
-    """Transcribe an audio/video file with Whisper on Replicate."""
+    """Transcribe an audio/video file (Groq Whisper if free tier is on, else Replicate)."""
     if not os.path.exists(audio_path):
         raise FileNotFoundError(f"Audio file not found: {audio_path}")
+    if provider() == "groq":
+        return _transcribe_groq(audio_path)
     with open(audio_path, "rb") as audio_file:
         output = replicate.run(WHISPER_MODEL, input={"audio": audio_file})
     if isinstance(output, dict):
@@ -105,19 +191,30 @@ def _normalize(data, raw):
     }
 
 
-def analyze(transcript, max_attempts=3):
-    """Analyze a transcript and return a normalized report dict."""
-    if not transcript.strip():
-        raise ValueError("Transcript is empty.")
+def _llm_raw(prompt):
+    if provider() == "groq":
+        resp = _groq_post("/chat/completions", json={
+            "model": GROQ_LLM_MODEL,
+            "messages": [{"role": "user", "content": prompt}],
+            "temperature": 0.2,
+            "max_tokens": 4000,
+            "reasoning_effort": "low",
+            "response_format": {"type": "json_object"},
+        })
+        return resp.json()["choices"][0]["message"]["content"]
+    output = replicate.run(
+        LLM_MODEL,
+        input={"prompt": prompt, "max_new_tokens": 1000, "temperature": 0.2},
+    )
+    return _join_output(output)
+
+
+def _analyze_chunk(transcript, max_attempts=3):
     prompt = PROMPT.format(transcript=transcript)
     last_error = None
     for attempt in range(max_attempts):
         try:
-            output = replicate.run(
-                LLM_MODEL,
-                input={"prompt": prompt, "max_new_tokens": 1000, "temperature": 0.2},
-            )
-            raw = _join_output(output)
+            raw = _llm_raw(prompt)
             return _normalize(_extract_json(raw), raw)
         except Exception as exc:  # noqa: BLE001
             last_error = exc
@@ -126,6 +223,71 @@ def analyze(transcript, max_attempts=3):
                 continue
             raise
     raise RuntimeError(f"Analysis failed: {last_error}")
+
+
+def _split(text, size):
+    parts, cur = [], ""
+    for sentence in re.split(r"(?<=[.!?\u061f])\s+", text):
+        if cur and len(cur) + len(sentence) + 1 > size:
+            parts.append(cur)
+            cur = ""
+        while len(sentence) > size:  # very long text without punctuation
+            parts.append(sentence[:size])
+            sentence = sentence[size:]
+        cur = (cur + " " + sentence).strip()
+    if cur:
+        parts.append(cur)
+    return parts
+
+
+def _merge(reports):
+    def uniq(seq):
+        seen, out = set(), []
+        for x in seq:
+            key = x.strip().lower()
+            if key and key not in seen:
+                seen.add(key)
+                out.append(x)
+        return out
+
+    summaries = [r["summary"] for r in reports if r["summary"]]
+    summary = " ".join(summaries)
+    if len(summaries) > 1:
+        try:
+            raw = _llm_raw(
+                "Combine these partial meeting summaries into one short summary. "
+                'Answer with ONE JSON object only: {"summary": "..."}\n\n'
+                + "\n".join(f"- {s}" for s in summaries))
+            data = _extract_json(raw)
+            if isinstance(data, dict) and str(data.get("summary", "")).strip():
+                summary = str(data["summary"]).strip()
+        except Exception:  # noqa: BLE001  (keep the joined summaries)
+            pass
+    items, seen = [], set()
+    for r in reports:
+        for a in r["action_items"]:
+            key = (a["person"].lower(), a["task"].lower())
+            if key not in seen:
+                seen.add(key)
+                items.append(a)
+    return {
+        "summary": summary,
+        "decisions": uniq(d for r in reports for d in r["decisions"]),
+        "action_items": items,
+        "open_questions": uniq(q for r in reports for q in r["open_questions"]),
+    }
+
+
+def analyze(transcript, max_attempts=3):
+    """Analyze a transcript and return a normalized report dict.
+    Long transcripts are split in chunks on the free tier and merged."""
+    if not transcript.strip():
+        raise ValueError("Transcript is empty.")
+    if provider() != "groq" or len(transcript) <= CHUNK_CHARS:
+        return _analyze_chunk(transcript, max_attempts)
+    reports = [_analyze_chunk(p, max_attempts)
+               for p in _split(transcript, CHUNK_CHARS)]
+    return _merge(reports)
 
 
 def render_text(report):

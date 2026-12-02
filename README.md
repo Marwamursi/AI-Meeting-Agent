@@ -15,8 +15,8 @@ Turn meeting recordings into a clear **summary, decisions, action items and open
 
 ## How it works
 
-1. Audio is transcribed with **Whisper** (via [Replicate](https://replicate.com)).
-2. The transcript is analysed by **Llama 3 8B Instruct**, which returns structured JSON.
+1. Audio is transcribed with **Whisper** (via [Groq](https://groq.com) free tier, or [Replicate](https://replicate.com)).
+2. The transcript is analysed by **an LLM** (GPT-OSS 120B on Groq, or Llama 3 8B on Replicate), which returns structured JSON.
 3. The report (summary, decisions, action items with owner and deadline, open questions) is shown in the web app and saved to `meeting_history/`.
 
 ## Tech stack
@@ -47,13 +47,14 @@ cp .env.example .env            # then fill in your keys
 uvicorn zoom_webhook:app --port 8000
 ```
 
-Open http://127.0.0.1:8000. Only `REPLICATE_API_TOKEN` is required for uploads and browser recording.
+Open http://127.0.0.1:8000. Only one AI key is required for uploads and browser recording: `GROQ_API_KEY` (free) or `REPLICATE_API_TOKEN` (paid).
 
 ## Environment variables
 
 | Variable | Needed for |
 |---|---|
-| `REPLICATE_API_TOKEN` | Transcription and analysis (required) |
+| `GROQ_API_KEY` | Free transcription (Whisper) and analysis (Llama) via Groq. Used first when set |
+| `REPLICATE_API_TOKEN` | Paid alternative / fallback for transcription and analysis |
 | `APP_PASSWORD` | Turns on sign-in when hosted |
 | `SECRET_KEY` | Signs session cookies |
 | `PUBLIC_BASE_URL` | Public URL, used for Zoom callbacks |
