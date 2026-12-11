@@ -7,8 +7,8 @@ Turn meeting recordings into a clear **summary, decisions, action items and open
 ## Features
 
 - **Upload a recording** (`.mp4`, `.mp3`, `.wav`, `.m4a`, `.webm`) and get a structured report.
-- **Record in the browser**: capture your microphone and a meeting tab, then send it straight to the pipeline (Chrome / Edge on desktop).
-- **Meeting bot**: send a bot to a Zoom, Google Meet or Teams link via [Recall.ai](https://www.recall.ai).
+- **Record in the browser**: capture your microphone and a meeting tab, then send it straight to the pipeline (Chrome / Edge on desktop). Works with **any** meeting platform.
+- **Meeting bot**: paste a meeting link and a bot joins via [Recall.ai](https://www.recall.ai). Supported: **Google Meet, Zoom, Microsoft Teams, Webex** and **GoTo Meeting** (beta). The site recognizes the platform from the link, shows the bot's status in plain words (waiting room, recording, writing the report) and explains why it failed if it could not join.
 - **Zoom live**: capture a Zoom meeting in real time through Zoom RTMS.
 - **History**: every report is saved and can be reopened later.
 - **Sign-in**: shared-password login with signed cookies and brute-force lockout.
@@ -32,6 +32,7 @@ Python, FastAPI, Uvicorn, Replicate (Whisper + Llama 3), Zoom RTMS (WebSockets),
 | `pipeline.py` | Shared transcribe → analyse → save pipeline |
 | `rtms_client.py` | Zoom RTMS live capture |
 | `recall_client.py` | Recall.ai meeting bot |
+| `platforms.py` | Which meeting platforms the bot supports, detected from the link |
 | `auth.py` | Password login and sessions |
 | `web/` | Website (HTML, CSS, JS) |
 | `app.py` | Streamlit interface (optional) |
@@ -72,4 +73,6 @@ The repo includes a `render.yaml` blueprint. On [Render](https://render.com): **
 ## Notes
 
 - A meeting bot is visible to all participants; ask the host first.
+- Some meetings only let signed-in users join (common in company Google Meet and Teams). The bot joins as a guest, so in those meetings use the in-browser recorder instead, or ask the host to allow guests.
+- For a platform the bot doesn't support (Discord, Slack huddles, WhatsApp...), use the in-browser recorder.
 - In-browser recording works on desktop Chrome and Edge.

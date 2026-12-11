@@ -361,27 +361,76 @@
   addEventListener('beforeunload', e => { if (rec.recorder && rec.recorder.state !== 'inactive') { e.preventDefault(); e.returnValue = ''; } });
 
   /* ---------- bot ---------- */
-  const statusPill = s => {
-    const ok = s.startsWith('done'), bad = ['fatal', 'error'].includes(s) || s.startsWith('error');
-    return h('span', { class: 'pill' + (ok ? ' ok' : bad ? ' bad' : ''), text: s.replace(/_/g, ' ') });
+  const statusPill = (s, label) => {
+    const ok = s === 'done';
+    const bad = ['fatal', 'error', 'recording_permission_denied'].includes(s) || s.startsWith('error') || (s.startsWith('done') && !ok);
+    return h('span', { class: 'pill' + (ok ? ' ok' : bad ? ' bad' : ''), text: label || s.replace(/_/g, ' ') });
   };
+
+  // Platforms come from the server (platforms.py) so the rules live in one place.
+  let platforms = [];
+  api('/bot/platforms').then(list => {
+    platforms = list.map(p => ({ ...p, re: new RegExp(p.host, 'i') }));
+    $('#platforms').replaceChildren(...platforms.map(p =>
+      h('li', { 'data-id': p.id }, p.name, p.beta ? h('sup', { text: 'beta' }) : null)));
+    detectLink();
+  }).catch(() => {});
+
+  const withScheme = v => (v && !/^[a-z][a-z0-9+.-]*:\/\//i.test(v) ? 'https://' + v : v);
+  function platformOf(link) {
+    let host;
+    try { host = new URL(link).hostname; } catch (_) { return undefined; }
+    return platforms.find(p => p.re.test(host)) || null;
+  }
+  function detectLink() {
+    const raw = $('#bot-link').value.trim();
+    const out = $('#bot-detect');
+    const p = raw && platforms.length ? platformOf(withScheme(raw)) : undefined;
+    $$('#platforms li').forEach(li => li.classList.toggle('on', !!p && li.dataset.id === p.id));
+    if (!raw || p === undefined) { out.className = 'detect'; out.textContent = ''; return; }
+    if (p) { out.className = 'detect ok'; out.textContent = p.name + ' link' + (p.beta ? ' (beta support)' : ''); return; }
+    out.className = 'detect bad';
+    out.textContent = 'The bot can\'t join this platform. Use "Record a meeting here" in the Upload tab instead.';
+  }
+  $('#bot-link').addEventListener('input', detectLink);
+
+  async function openReport(name) {
+    showTab('history');
+    await loadHistory();  // so the list is ready and the item can be highlighted
+    const stamp = name.replace(/^meeting_/, '').replace(/\.[^.]+$/, '');
+    openHistory({ name, stamp }, $('#hist-list'));
+    $('#app').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' });
+  }
+
   async function loadBots() {
     const box = $('#bot-list');
     try {
       const jobs = await api('/bot/status');
       const ids = Object.keys(jobs).reverse();
-      box.replaceChildren(...(ids.length ? ids.map(id => h('div', { class: 'row' },
-        h('div', {}, h('b', { text: jobs[id].meeting_url }), h('small', { text: jobs[id].result || '' })),
-        statusPill(jobs[id].status))) : [h('p', { class: 'empty', text: 'No bot sessions yet.' })]));
+      box.replaceChildren(...(ids.length ? ids.map(id => {
+        const j = jobs[id];
+        const note = j.detail || (j.status === 'done' ? '' : j.result) || '';
+        return h('div', { class: 'row' },
+          h('div', { class: 'r-main' },
+            j.platform ? h('span', { class: 'r-plat', text: j.platform }) : null,
+            h('b', { text: j.meeting_url }),
+            note ? h('small', { text: note }) : null),
+          h('div', { class: 'r-side' },
+            statusPill(j.status, j.label),
+            j.report ? h('button', { class: 'link-btn', type: 'button', text: 'Open report', onclick: () => openReport(j.report) }) : null));
+      }) : [h('p', { class: 'empty', text: 'No bot sessions yet.' })]));
     } catch (_) { box.replaceChildren(h('p', { class: 'empty', text: 'Server not reachable.' })); }
   }
   $('#bot-form').addEventListener('submit', async e => {
     e.preventDefault();
+    const input = $('#bot-link');
+    input.value = withScheme(input.value.trim());
+    detectLink();
     const msg = $('#bot-msg'); msg.className = 'msg'; msg.textContent = 'Sending…';
     try {
-      await api('/bot/join', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ meeting_url: $('#bot-link').value.trim(), bot_name: $('#bot-name').value.trim() || 'AI Meeting Assistant' }) });
-      msg.className = 'msg ok'; msg.textContent = 'Bot is joining. Admit it if there is a waiting room.';
+      const d = await api('/bot/join', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ meeting_url: input.value, bot_name: $('#bot-name').value.trim() || 'AI Meeting Assistant' }) });
+      msg.className = 'msg ok'; msg.textContent = `Bot is joining the ${d.platform || ''} meeting. Admit it if there is a waiting room.`.replace('  ', ' ');
       loadBots();
     } catch (err) { msg.className = 'msg bad'; msg.textContent = err.message; }
   });

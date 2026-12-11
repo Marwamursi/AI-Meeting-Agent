@@ -17,6 +17,7 @@ from pydantic import BaseModel
 import asyncio
 
 import auth
+import platforms
 import recall_client
 import web_api
 import rtms_client
@@ -320,11 +321,24 @@ async def _resume_bots():
     recall_client.resume_pending()
 
 
+@app.get("/bot/platforms")
+async def bot_platforms():
+    """Platforms the meeting bot can join (the website uses the host patterns)."""
+    return platforms.public_list()
+
+
 @app.post("/bot/join")
 async def bot_join(data: BotRequest, request: Request):
-    """Send a Recall.ai bot into any meeting link (Zoom, Meet, Teams)."""
-    if not data.meeting_url.startswith(("http://", "https://")):
-        raise HTTPException(400, "meeting_url must be a full link")
+    """Send a Recall.ai bot into a meeting link on any supported platform."""
+    data.meeting_url = data.meeting_url.strip()
+    if not platforms.host_of(data.meeting_url):
+        raise HTTPException(400, "Paste the full meeting link, starting with https://")
+    platform = platforms.detect(data.meeting_url)
+    if not platform:
+        raise HTTPException(
+            400, f"The bot can't join this platform yet. It works with "
+                 f"{platforms.names()}. For other platforms, use "
+                 f"\"Record a meeting here\" in the Upload tab.")
     wait = auth.bot_limit(_client_ip(request))
     if wait:
         raise HTTPException(429, f"Usage limit reached. Try again in about {max(1, wait // 60)} min.")
@@ -332,7 +346,7 @@ async def bot_join(data: BotRequest, request: Request):
         bot_id = await recall_client.start_bot(data.meeting_url, data.bot_name)
     except RuntimeError as exc:
         raise HTTPException(502, str(exc))
-    return {"bot_id": bot_id}
+    return {"bot_id": bot_id, "platform": platform["name"]}
 
 
 @app.get("/bot/status")
